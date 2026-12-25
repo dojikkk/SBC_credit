@@ -56,7 +56,7 @@ export const AWARDS: Award[] = [
   { id: "secret-study", title: "뒷공부상", description: "안 했다면서 뒤에서 제일 열심히 공부한 사람에게 주는 상", pick: 1, winners: 1 },
   { id: "knocked-out", title: "기절상", description: "한번 잠들면 아무도 못 깨우는 사람에게 주는 상", pick: 1, winners: 1 },
   { id: "mood-maker", title: "분위기 메이커상", description: "텐션과 재치로 우리를 친해지게 만든 사람에게 주는 상", pick: 1, winners: 1 },
-  { id: "onion", title: "양파상", description: "예의 바른 이미지와 달리 벗길수록 새로운 매력이 나오는 사람에게 주는 상", pick: 1, winners: 1 },
+  { id: "onion", title: "양파상", description: "벗길수록 새로운 매력이 나오는 사람에게 주는 상", pick: 1, winners: 1 },
   { id: "thanks-for-coming", title: "와줘서 고마워요상", description: "바쁜데도 시간 내서 와준 사람에게 주는 상", pick: 1, winners: 1 },
   { id: "smiley", title: "웃상", description: "비가 오나 눈이 오나 늘 웃고 있는 사람에게 주는 상", pick: 1, winners: 1 },
   { id: "reaction", title: "최고의 리액션상", description: "다들 읽씹할 때도 단톡방에서 꼭 리액션해 준 사람에게 주는 상", pick: 1, winners: 1 },
