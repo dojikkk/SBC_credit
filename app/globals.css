@@ -37,6 +37,7 @@ h1 { font-size: 33px; line-height: 1.25; font-weight: 700; }
 h2 { font-size: 22px; line-height: 1.35; font-weight: 700; }
 h1:focus { outline: none; }
 b { font-weight: 700; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 button, input, textarea { font: inherit; color: inherit; border-radius: 0; }
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -306,7 +307,8 @@ dialog::backdrop { background: rgb(46 36 64 / .6); }
 .people li, .wins li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: 52px; padding: 6px 0; }
 .people, .wins { margin-top: 8px; }
 .people li + li, .wins li + li { border-top: 2px dotted #a9d3c5; }
-.people .link { margin-left: auto; font-size: 15px; }
+.people .link { font-size: 15px; }
+.people span[data-on] { margin-right: auto; }
 .people span[data-on="true"] { color: var(--mint-deep); font-weight: 700; }
 .wins li > span:last-child { flex: 1 1 240px; color: var(--soft); }
 .wins li[data-none="true"] { background: #fff3cf; }
@@ -326,7 +328,9 @@ dialog::backdrop { background: rgb(46 36 64 / .6); }
 .result li[data-win="true"] .bar span { background: var(--ginger); }
 .votes { min-width: 34px; text-align: right; font-weight: 700; }
 .reasons { display: grid; gap: 6px; margin: 10px 0 0 46px; }
-.reasons li { padding: 6px 12px; background: var(--mint-pale); white-space: pre-wrap; }
+.reasons li { display: flex; justify-content: space-between; align-items: start; gap: 12px; padding: 6px 12px; background: var(--mint-pale); }
+.reasons span { min-width: 0; white-space: pre-wrap; }
+.reasons .link { flex: none; min-height: 28px; font-size: 14px; color: var(--soft); }
 details { margin-top: 20px; }
 summary { min-height: 32px; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 details p { margin-top: 8px; padding: 12px; border: 2px dashed var(--soft); }

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { call } from "@/lib/api";
-import { MEMBERS, MIN_BALLOTS_FOR_RESULTS, type VoteStatus } from "@/lib/config";
+import { AWARDS, MEMBERS, type VoteStatus } from "@/lib/config";
 import { tally, toCsv, winsByMember, type Vote } from "@/lib/tally";
 import { nameOf } from "@/lib/text";
 import { Dumpling } from "./Dumpling";
@@ -11,10 +11,9 @@ import { Dumpling } from "./Dumpling";
 type Overview = {
   status: VoteStatus;
   allowSelf: boolean;
-  resultsOpened: boolean;
   members: Record<string, { registered: boolean; submitted: boolean }>;
 };
-type Results = { ballots: number; votes: Vote[]; certificates: Record<string, string> };
+type Results = { votes: Vote[]; certificates: Record<string, string> };
 
 export function AdminLogin() {
   const router = useRouter();
@@ -76,18 +75,11 @@ export function AdminApp({ initial }: { initial: Overview }) {
   }, []);
   const loadResults = useCallback(async () => {
     setBusy(true);
-    const r = await call<Results>("/api/admin/results", {});
+    const r = await call<Results>("/api/admin/results");
     setBusy(false);
     setError(r.ok ? "" : r.error.error);
-    if (r.ok) {
-      setResults(r.data);
-      setData((d) => ({ ...d, resultsOpened: true }));
-    }
+    if (r.ok) setResults(r.data);
   }, []);
-
-  useEffect(() => {
-    if (initial.resultsOpened) void loadResults();
-  }, [initial.resultsOpened, loadResults]);
 
   const confirm = (q: NonNullable<typeof ask>) => {
     setTyped("");
@@ -106,58 +98,45 @@ export function AdminApp({ initial }: { initial: Overview }) {
           <p>{MEMBERS.length}명 중 <b>{submitted}명</b> 제출</p>
         </div>
         <div className="row">
-          {data.status !== "open" && !data.resultsOpened && (
+          {data.status === "open" ? (
+            <button type="button" className="btn primary" disabled={busy} onClick={() => void act("status", "closed")}>
+              투표 마감하기
+            </button>
+          ) : (
             <button type="button" className="btn primary" disabled={busy} onClick={() => void act("status", "open")}>
               {data.status === "ready" ? "투표 열기" : "다시 열기"}
             </button>
           )}
-          {data.status === "open" && (
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy}
-              onClick={() => {
-                const left = MEMBERS.filter((m) => !data.members[m.id].submitted).map((m) => m.name);
-                confirm({
-                  title: "투표를 마감할까요?",
-                  text: left.length ? `아직 안 낸 사람: ${left.join(", ")}. 결과를 열기 전이면 다시 열 수 있어요.` : "전원 제출했어요.",
-                  ok: "마감하기",
-                  run: () => void act("status", "closed"),
-                });
-              }}
-            >
-              투표 마감하기
-            </button>
-          )}
-          {data.status === "closed" && !results && (
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy}
-              onClick={() =>
-                data.resultsOpened
-                  ? void loadResults()
-                  : confirm({
-                      title: "결과를 열까요?",
-                      text: "한 번 열면 투표를 다시 받을 수 없어요. 결과를 본 뒤에 표가 더 들어오면 그게 누구 표인지 드러나거든요.",
-                      ok: "결과 열기",
-                      run: () => void loadResults(),
-                    })
-              }
-            >
-              결과 보기
-            </button>
-          )}
-          <button type="button" className="btn" disabled={busy} onClick={() => void refresh()}>새로고침</button>
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() => {
+              void refresh();
+              void loadResults();
+            }}
+          >
+            {results ? "새로고침" : "결과 보기"}
+          </button>
         </div>
-        {data.status !== "closed" && (
-          <p className="hint">
-            결과는 마감한 뒤에, {MIN_BALLOTS_FOR_RESULTS}명 이상 제출했을 때 열 수 있어요. 중간에 보면 누구 표인지 알 수 있어서 막아뒀어요.
-          </p>
-        )}
       </section>
 
-      {results && <ResultsView results={results} />}
+      {results && (
+        <ResultsView
+          results={results}
+          busy={busy}
+          onDelete={(id, text) =>
+            confirm({
+              title: "이 표를 지울까요?",
+              text: `"${text.length > 60 ? `${text.slice(0, 60)}...` : text}" 되돌릴 수 없어요.`,
+              ok: "지우기",
+              run: async () => {
+                if (await act("deleteVote", id)) await loadResults();
+              },
+            })
+          }
+        />
+      )}
 
       <section className="panel">
         <h2>사람별 상태</h2>
@@ -169,6 +148,23 @@ export function AdminApp({ initial }: { initial: Overview }) {
                 <Dumpling id={m.id} happy={s.submitted} scale={1} still />
                 <b>{m.name}</b>
                 <span data-on={s.submitted}>{s.submitted ? "제출함" : s.registered ? "등록만 함" : "아직 안 들어옴"}</span>
+                {s.submitted && (
+                  <button
+                    type="button"
+                    className="link"
+                    disabled={busy}
+                    onClick={() =>
+                      confirm({
+                        title: `${m.name} 다시 투표하게 할까요?`,
+                        text: "전에 낸 표는 누구 건지 몰라서 그대로 남아요. 빼고 싶으면 결과에서 직접 지워야 해요.",
+                        ok: "다시 투표하게 하기",
+                        run: () => void act("allowAgain", m.id),
+                      })
+                    }
+                  >
+                    다시 투표
+                  </button>
+                )}
                 {s.registered && (
                   <button
                     type="button"
@@ -183,7 +179,7 @@ export function AdminApp({ initial }: { initial: Overview }) {
                       })
                     }
                   >
-                    생년월일 초기화
+                    생일 초기화
                   </button>
                 )}
               </li>
@@ -194,12 +190,11 @@ export function AdminApp({ initial }: { initial: Overview }) {
           <input
             type="checkbox"
             checked={data.allowSelf}
-            disabled={busy || submitted > 0}
+            disabled={busy}
             onChange={(e) => void act("allowSelf", e.target.checked)}
           />
           본인한테도 투표할 수 있게 하기
         </label>
-        {submitted > 0 && <p className="hint">이미 제출한 사람이 있어서 이 규칙은 바꿀 수 없어요.</p>}
       </section>
 
       <section className="panel">
@@ -269,9 +264,10 @@ export function AdminApp({ initial }: { initial: Overview }) {
   );
 }
 
-function ResultsView({ results }: { results: Results }) {
+function ResultsView({ results, busy, onDelete }: { results: Results; busy: boolean; onDelete: (id: string, text: string) => void }) {
   const awards = useMemo(() => tally(results.votes), [results.votes]);
   const people = useMemo(() => winsByMember(awards), [awards]);
+  const ballots = Math.max(1, Math.ceil(results.votes.length / AWARDS.length));
 
   const download = () => {
     const url = URL.createObjectURL(new Blob([toCsv(awards, nameOf)], { type: "text/csv;charset=utf-8" }));
@@ -310,15 +306,21 @@ function ResultsView({ results }: { results: Results }) {
                   <span className="rank">{row.tied ? "공동 " : ""}{row.rank}위</span>
                   <span className="result-pics">{row.picks.map((p) => <Dumpling key={p} id={p} happy={row.wins} scale={1} still />)}</span>
                   <b>{row.picks.map(nameOf).join(" + ")}</b>
-                  <span className="bar" aria-hidden><span style={{ width: `${(row.count / results.ballots) * 100}%` }} /></span>
+                  <span className="bar" aria-hidden><span style={{ width: `${Math.min(1, row.count / ballots) * 100}%` }} /></span>
                   <span className="votes">{row.count}표</span>
                 </div>
                 <ul className="reasons">
-                  {row.reasons.map((r, j) => <li key={j}>{r}</li>)}
+                  {row.reasons.map((r) => (
+                    <li key={r.id}>
+                      <span>{r.text}</span>
+                      <button type="button" className="link" disabled={busy} onClick={() => onDelete(r.id, r.text)}>지우기</button>
+                    </li>
+                  ))}
                 </ul>
               </li>
             ))}
           </ol>
+          {rows.length === 0 && <p className="hint">아직 표가 없어요.</p>}
           <details>
             <summary>상장 문구 보기</summary>
             <p>{results.certificates[award.id]}</p>

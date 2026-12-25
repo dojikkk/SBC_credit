@@ -37,7 +37,6 @@ type MemberState = { registered: boolean; submitted: boolean; version: number };
 export type Overview = {
   status: VoteStatus;
   allowSelf: boolean;
-  resultsOpened: boolean;
   members: Record<string, MemberState>;
 };
 

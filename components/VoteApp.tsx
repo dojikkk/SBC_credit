@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { call } from "@/lib/api";
-import { answerState, AWARDS, memberById, MEMBERS, REASON_MAX, type Answer, type Award, type Ballot, type VoteStatus } from "@/lib/config";
-import { hasBatchim, josa, nameOf } from "@/lib/text";
+import { answerState, AWARDS, MEMBERS, REASON_MAX, type Answer, type Award, type Ballot, type VoteStatus } from "@/lib/config";
+import { hasBatchim, nameOf } from "@/lib/text";
 import { Bulb, BULB_COLORS, Dumpling, Garland, Notes, Sprite } from "./Dumpling";
 import { Enter } from "./Enter";
 import { Fireworks } from "./Scene";
@@ -67,10 +67,10 @@ function Waiting({ id, status }: { id: string; status: VoteStatus }) {
       <TopBar id={id} />
       <div className="panel snowy center">
         <Dumpling id={id} scale={3} />
-        <h1>{status === "ready" ? "아직 찌는 중이에요" : "투표가 끝났어요"}</h1>
+        <h1>{status === "ready" ? "아직 기다리는 중이에요" : "투표가 끝났어요"}</h1>
         <p>
           {status === "ready"
-            ? "준호가 투표를 열면 바로 시작할 수 있어요. 등록은 끝났으니 그때 다시 오면 돼요."
+            ? "투표가 열리면 바로 시작할 수 있어요. 등록은 끝났으니 그때 다시 오면 돼요."
             : "이제 투표를 받지 않아요. 결과는 시상식에서 공개돼요."}
         </p>
         {status === "ready" && (
@@ -191,10 +191,10 @@ function Intro({ me, doneCount, firstOpen }: { me: string; doneCount: number; fi
         <Notes />
         <Dumpling id={me} happy scale={3} />
       </span>
-      <h1 data-step-title tabIndex={-1}>{memberById(me)?.part} {josa(nameOf(me), "이", "")} 왔구나!</h1>
+      <h1 className="sr-only" data-step-title tabIndex={-1}>투표 안내</h1>
       <ul className="rules">
         <li>상마다 어울리는 사람을 고르고, 왜 그 사람인지 적어주세요.</li>
-        <li>사유는 받는 사람에게 <b>익명</b>으로 전달돼요. 누가 썼는지는 아예 저장하지 않아서 준호도 몰라요.</li>
+        <li>사유는 받는 사람에게 <b>익명</b>으로 전달돼요. 누가 썼는지는 저장하지 않아요.</li>
         <li>득표수와 사유를 같이 보고 정해요. 객관식만큼 서술형도 중요하니까 한 줄이라도 정성껏 부탁해요!</li>
         <li>하나 적을 때마다 위에 전구가 켜져요. 적던 내용은 이 기기에 저장돼서 나갔다 와도 이어서 할 수 있어요.</li>
       </ul>

@@ -26,8 +26,7 @@ create table if not exists public.votes (
 create table if not exists public.vote_settings (
   id             boolean primary key default true check (id),
   status         text    not null default 'ready' check (status in ('ready', 'open', 'closed')),
-  allow_self     boolean not null default true,
-  results_opened boolean not null default false
+  allow_self     boolean not null default true
 );
 insert into public.vote_settings (id) values (true) on conflict do nothing;
 
@@ -84,7 +83,7 @@ end $$;
 create or replace function public.vote_overview()
 returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object(
-    'status', s.status, 'allowSelf', s.allow_self, 'resultsOpened', s.results_opened,
+    'status', s.status, 'allowSelf', s.allow_self,
     'members', coalesce((
       select jsonb_object_agg(m.id, jsonb_build_object(
         'registered', m.birth_hash is not null,
@@ -107,28 +106,24 @@ begin
   if not found then return 'already'; end if;
 
   with old as (
-    delete from public.votes where true returning award_id, picks, reason
+    delete from public.votes where true returning id, award_id, picks, reason
   ), fresh as (
-    select v->>'award' as award_id,
+    select gen_random_uuid() as id, v->>'award' as award_id,
            array(select jsonb_array_elements_text(v->'picks') order by 1) as picks,
            v->>'reason' as reason
     from jsonb_array_elements(p_votes) v
   )
-  insert into public.votes (award_id, picks, reason)
-  select award_id, picks, reason
+  insert into public.votes (id, award_id, picks, reason)
+  select id, award_id, picks, reason
   from (select * from old union all select * from fresh) x
   order by random();
   return 'ok';
 end $$;
 
--- 결과를 한 번이라도 열면 다시 투표를 받을 수 없다.
--- (결과를 본 뒤에 표가 더 들어오면 늘어난 표가 누구 것인지 드러나기 때문)
+-- 여기부터는 방장 기능. 방장은 언제든 열고 닫고, 결과를 보고, 표를 지울 수 있다.
 create or replace function public.vote_set_status(p_status text)
 returns text language plpgsql set search_path = '' as $$
-declare cfg public.vote_settings;
 begin
-  select * into cfg from public.vote_settings for update;
-  if cfg.results_opened and p_status <> 'closed' then return 'results_opened'; end if;
   update public.vote_settings set status = p_status where id;
   return 'ok';
 end $$;
@@ -136,8 +131,6 @@ end $$;
 create or replace function public.vote_set_allow_self(p_allow boolean)
 returns text language plpgsql set search_path = '' as $$
 begin
-  perform 1 from public.vote_settings for update;
-  if exists (select 1 from public.member_state where submitted) then return 'has_votes'; end if;
   update public.vote_settings set allow_self = p_allow where id;
   return 'ok';
 end $$;
@@ -150,19 +143,24 @@ returns void language sql set search_path = '' as $$
    where id = p_id;
 $$;
 
-create or replace function public.vote_results(p_min integer)
-returns jsonb language plpgsql set search_path = '' as $$
-declare cfg public.vote_settings; n integer;
-begin
-  select * into cfg from public.vote_settings for update;
-  if cfg.status <> 'closed' then return jsonb_build_object('error', 'not_closed'); end if;
-  select count(*) into n from public.member_state where submitted;
-  if n < p_min then return jsonb_build_object('error', 'too_few', 'ballots', n); end if;
-  update public.vote_settings set results_opened = true where id;
-  return jsonb_build_object('ballots', n, 'votes', coalesce((
-    select jsonb_agg(jsonb_build_object('award', v.award_id, 'picks', v.picks, 'reason', v.reason) order by v.id)
-    from public.votes v), '[]'::jsonb));
-end $$;
+-- 제출한 사람이 한 번 더 투표할 수 있게 한다. 전에 낸 표는 누구 것인지 몰라서 그대로 남는다.
+create or replace function public.vote_allow_again(p_id text)
+returns void language sql set search_path = '' as $$
+  update public.member_state set submitted = false where id = p_id;
+$$;
+
+create or replace function public.vote_delete(p_vote uuid)
+returns void language sql set search_path = '' as $$
+  delete from public.votes where id = p_vote;
+$$;
+
+drop function if exists public.vote_results(integer);
+create or replace function public.vote_results()
+returns jsonb language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', v.id, 'award', v.award_id, 'picks', v.picks, 'reason', v.reason) order by v.id), '[]'::jsonb)
+  from public.votes v;
+$$;
 
 create or replace function public.vote_reset_all()
 returns void language plpgsql set search_path = '' as $$
@@ -173,8 +171,11 @@ begin
      set birth_hash = null, submitted = false, session_version = session_version + 1,
          failed_attempts = 0, locked_until = null
    where true;
-  update public.vote_settings set status = 'ready', results_opened = false where true;
+  update public.vote_settings set status = 'ready' where true;
 end $$;
+
+-- 예전 버전에서 쓰던 칸 정리
+alter table public.vote_settings drop column if exists results_opened;
 
 -- 함수도 서버만 실행할 수 있게 잠근다.
 do $$

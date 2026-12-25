@@ -1,19 +1,19 @@
 import { AWARDS, MEMBERS, type Award } from "./config";
 
-export type Vote = { award: string; picks: string[]; reason: string };
-export type Row = { picks: string[]; count: number; rank: number; tied: boolean; wins: boolean; reasons: string[] };
+export type Vote = { id: string; award: string; picks: string[]; reason: string };
+export type Row = { picks: string[]; count: number; rank: number; tied: boolean; wins: boolean; reasons: { id: string; text: string }[] };
 export type AwardResult = { award: Award; rows: Row[]; needsDecision: boolean };
 
 /** 상별 순위. 동점은 같은 등수(1, 1, 3)로 매긴다. */
 export function tally(votes: Vote[]): AwardResult[] {
   return AWARDS.map((award) => {
-    const groups = new Map<string, { picks: string[]; reasons: string[] }>();
+    const groups = new Map<string, Pick<Row, "picks" | "reasons">>();
     for (const v of votes) {
       if (v.award !== award.id) continue;
       const picks = MEMBERS.map((m) => m.id).filter((id) => v.picks.includes(id));
       const key = picks.join("+");
       const g = groups.get(key) ?? { picks, reasons: [] };
-      g.reasons.push(v.reason);
+      g.reasons.push({ id: v.id, text: v.reason });
       groups.set(key, g);
     }
     const sorted = [...groups.values()].sort((a, b) => b.reasons.length - a.reasons.length);
@@ -48,7 +48,7 @@ export function toCsv(results: AwardResult[], nameOf: (id: string) => string) {
   for (const { award, rows } of results) {
     for (const row of rows) {
       for (const reason of row.reasons) {
-        lines.push([award.title, row.rank, row.picks.map(nameOf).join(" + "), row.count, reason].map(cell).join(","));
+        lines.push([award.title, row.rank, row.picks.map(nameOf).join(" + "), row.count, reason.text].map(cell).join(","));
       }
     }
   }
