@@ -35,15 +35,20 @@ export type Award = {
   /** 몇 등까지 상을 받는지 */
   winners: number;
   pairIcon?: "heart" | "dots";
+  /** 후보를 정해둔 상. 없으면 전원이 후보 */
+  candidates?: string[];
 };
+
+const ACTORS = ["bogyeom", "hani", "junsu", "junho", "uhyeon"];
+const ACTRESSES = ["jueun", "minyeong", "hyeonjeong", "gahyeon", "seulgi"];
 
 export const EVENT_YEAR = "2026";
 export const EVENT_NAME = "샤룽클 어워즈";
 export const EVENT_TITLE = `${EVENT_YEAR} ${EVENT_NAME}`;
 
 export const AWARDS: Award[] = [
-  { id: "best-actor", title: "남우주연상", description: "아발론에서 신들린 연기로 모두를 감쪽같이 속인 사람에게 주는 상", pick: 1, winners: 1 },
-  { id: "best-actress", title: "여우주연상", description: "아발론에서 진짜 여우 같은 모습으로 모두를 속인 사람에게 주는 상", pick: 1, winners: 1 },
+  { id: "best-actor", title: "남우주연상", description: "아발론에서 신들린 연기로 모두를 감쪽같이 속인 사람에게 주는 상", pick: 1, winners: 1, candidates: ACTORS },
+  { id: "best-actress", title: "여우주연상", description: "아발론에서 진짜 여우 같은 모습으로 모두를 속인 사람에게 주는 상", pick: 1, winners: 1, candidates: ACTRESSES },
   { id: "best-couple", title: "베스트 커플상", description: "늘 붙어 다니고 궁합이 제일 잘 맞는 두 사람에게 주는 상. 두 쌍을 뽑아요.", pick: 2, winners: 2, pairIcon: "heart" },
   { id: "get-closer", title: "친해지기 바라상", description: "8월부터 같이 공연했는데 아직도 제일 어색한 두 사람에게 주는 상", pick: 2, winners: 1, pairIcon: "dots" },
   { id: "lightweight", title: "술찌상", description: "술을 제일 못 마시는 사람에게 주는 상", pick: 1, winners: 1 },
@@ -74,9 +79,15 @@ export type Ballot = Record<string, Answer>;
 
 export const memberById = (id: string) => MEMBERS.find((m) => m.id === id);
 
+/** 이 상에서 고를 수 있는 사람인지. 화면과 서버가 같이 쓴다. */
+export const canPick = (award: Award, id: string, me: string, allowSelf: boolean) =>
+  !!memberById(id) && (allowSelf || id !== me) && (!award.candidates || award.candidates.includes(id));
+
+export const validPicks = (award: Award, a: Answer | undefined, me: string, allowSelf: boolean) =>
+  (a?.picks ?? []).filter((p) => canPick(award, p, me, allowSelf));
+
 export const answerState = (award: Award, a: Answer | undefined, me: string, allowSelf: boolean) => {
-  const picks = (a?.picks ?? []).filter((p) => memberById(p) && (allowSelf || p !== me));
-  if (picks.length < award.pick) return "no-pick" as const;
+  if (validPicks(award, a, me, allowSelf).length < award.pick) return "no-pick" as const;
   if (!a?.reason.trim()) return "no-reason" as const;
   return "done" as const;
 };

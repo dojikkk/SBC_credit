@@ -7,16 +7,19 @@ type Props = {
   picked: string[];
   onPick: (id: string) => void;
   disabledId?: string;
+  /** 여기 있는 사람만 찜통에 담는다 */
+  candidates?: string[];
   /** false면 눈 쌓인 뚜껑이 닫힌 찜통 */
   open?: boolean;
   /** 뚜껑이 있던 찜통이면, 열릴 때 김이 확 나온다 */
   lidded?: boolean;
 };
 
-const HALF = Math.ceil(MEMBERS.length / 2);
-const TIERS = [MEMBERS.slice(0, HALF), MEMBERS.slice(HALF)];
+const PER_TIER = Math.ceil(MEMBERS.length / 2);
 
-export function Steamer({ label, picked, onPick, disabledId, open = true, lidded = false }: Props) {
+export function Steamer({ label, picked, onPick, disabledId, candidates, open = true, lidded = false }: Props) {
+  const members = candidates ? MEMBERS.filter((m) => candidates.includes(m.id)) : MEMBERS;
+  const tiers = Array.from({ length: Math.ceil(members.length / PER_TIER) }, (_, t) => members.slice(t * PER_TIER, (t + 1) * PER_TIER));
   return (
     <div className="steamer" data-open={open} data-opened={lidded && open} role="group" aria-label={label}>
       <div className="lid" aria-hidden>
@@ -26,7 +29,7 @@ export function Steamer({ label, picked, onPick, disabledId, open = true, lidded
           <i key={i} className="puff burst" style={{ "--i": i } as CSSProperties} />
         ))}
       </div>
-      {TIERS.map((tier, t) => (
+      {tiers.map((tier, t) => (
         <div className="tier" key={t} style={{ gridTemplateColumns: `repeat(${tier.length}, minmax(0, 1fr))` }}>
           <span className="vapor" aria-hidden>
             {[0, 1, 2].map((i) => (

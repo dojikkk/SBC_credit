@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { call } from "@/lib/api";
-import { answerState, AWARDS, MEMBERS, REASON_MAX, type Answer, type Award, type Ballot, type VoteStatus } from "@/lib/config";
+import { answerState, AWARDS, MEMBERS, REASON_MAX, validPicks, type Answer, type Award, type Ballot, type VoteStatus } from "@/lib/config";
 import { hasBatchim, nameOf } from "@/lib/text";
 import { Bulb, BULB_COLORS, Dumpling, Garland, Notes, Sprite } from "./Dumpling";
 import { Enter } from "./Enter";
@@ -251,7 +251,7 @@ type QuestionProps = {
 };
 
 function Question({ award, number, answer, state, me, allowSelf, onChange }: QuestionProps) {
-  const picks = (answer?.picks ?? []).filter((p) => allowSelf || p !== me);
+  const picks = validPicks(award, answer, me, allowSelf);
   const reason = answer?.reason ?? "";
   const isPair = award.pick === 2;
   const last = number === AWARDS.length;
@@ -279,7 +279,7 @@ function Question({ award, number, answer, state, me, allowSelf, onChange }: Que
 
       <section className="choose">
         <p className="ask">{isPair ? "두 명을 골라 한 쌍으로 묶어주세요." : "한 명을 골라주세요."}</p>
-        <Steamer label={`${award.title} 받을 사람`} picked={picks} onPick={toggle} disabledId={allowSelf ? undefined : me} />
+        <Steamer label={`${award.title} 받을 사람`} picked={picks} onPick={toggle} disabledId={allowSelf ? undefined : me} candidates={award.candidates} />
         {isPair && <PairSlots award={award} picks={picks} />}
       </section>
 
@@ -348,7 +348,7 @@ function Review({ ballot, states, onSubmitted, me, allowSelf }: ReviewProps) {
 
       <ol className="panel snowy review">
         {AWARDS.map((a, i) => {
-          const picks = (ballot[a.id]?.picks ?? []).filter((p) => allowSelf || p !== me);
+          const picks = validPicks(a, ballot[a.id], me, allowSelf);
           return (
             <li key={a.id}>
               <button type="button" onClick={() => go(String(i + 1))} data-missing={states[i] !== "done"}>

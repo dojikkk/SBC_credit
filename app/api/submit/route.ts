@@ -1,4 +1,4 @@
-import { AWARDS, memberById, REASON_MAX } from "@/lib/config";
+import { AWARDS, canPick, REASON_MAX } from "@/lib/config";
 import { currentMember, fail, getOverview, route, rpc } from "@/lib/server";
 
 export const POST = route(async ({ ballot }) => {
@@ -15,7 +15,7 @@ export const POST = route(async ({ ballot }) => {
     const valid =
       picks.length === award.pick &&
       new Set(picks).size === award.pick &&
-      picks.every((p) => typeof p === "string" && memberById(p) && (overview.allowSelf || p !== me.id));
+      picks.every((p) => typeof p === "string" && canPick(award, p, me.id, overview.allowSelf));
     if (!valid) return fail(`${award.title}에서 받을 사람을 다시 골라주세요.`, 400, { award: award.id });
     if (!reason) return fail(`${award.title}의 사유를 적어주세요.`, 400, { award: award.id });
     if (reason.length > REASON_MAX) return fail(`${award.title}의 사유를 ${REASON_MAX}자 안으로 줄여주세요.`, 400, { award: award.id });

@@ -40,7 +40,7 @@ secret key와 관리자 비밀번호는 GitHub에 올리지 않는다. `.env.loc
 
 | 바꾸고 싶은 것 | 파일 |
 |---|---|
-| 이름, 포지션, 악기, 만두 색, 상 이름과 설명, 글자 수 제한 | `lib/config.ts` |
+| 이름, 포지션, 악기, 만두 색, 상 이름과 설명, 상별 후보, 글자 수 제한 | `lib/config.ts` |
 | 상장 문구 (관리자 결과 화면에만 나옴) | `lib/certificates.ts` |
 | 색, 크기, 움직임 속도 | `app/globals.css` |
 | 눈 양과 속도, 불꽃놀이 | `components/Scene.tsx` |
